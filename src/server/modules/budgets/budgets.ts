@@ -253,18 +253,27 @@ export function registerBudgetsModule(app: FastifyInstance, db: DbAdapter): void
       [userId, prevYear, prevMonth],
     );
 
-    let copiedCount = 0;
-    const now = new Date().toISOString();
+    // Copy only budgets missing in the target month. The existence check
+    // runs before the transaction; the INSERT itself re-checks with
+    // WHERE NOT EXISTS, so two concurrent copies can never create a
+    // duplicate (UNIQUE category_id + year + month) or fail the request.
+    const existingTargets = await db.query<{ category_id: string }>(
+      'SELECT category_id FROM budgets WHERE user_id = ? AND year = ? AND month = ?',
+      [userId, input.year, input.month],
+    );
+    const existingCategoryIds = new Set(existingTargets.map((row) => row.category_id));
+    const toCopy = previousBudgets.filter((prev) => !existingCategoryIds.has(prev.category_id));
 
-    for (const prev of previousBudgets) {
-      const existing = await db.queryOne<{ id: string }>(
-        'SELECT id FROM budgets WHERE user_id = ? AND category_id = ? AND year = ? AND month = ?',
-        [userId, prev.category_id, input.year, input.month],
-      );
-      if (!existing) {
-        await db.run(
+    const now = new Date().toISOString();
+    await db.transaction(async (tx) => {
+      for (const prev of toCopy) {
+        await tx.run(
           `INSERT INTO budgets (id, user_id, category_id, year, month, limit_cents, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+           SELECT ?, ?, ?, ?, ?, ?, ?, ?
+           WHERE NOT EXISTS (
+             SELECT 1 FROM budgets
+             WHERE user_id = ? AND category_id = ? AND year = ? AND month = ?
+           )`,
           [
             randomUUID(),
             userId,
@@ -274,15 +283,18 @@ export function registerBudgetsModule(app: FastifyInstance, db: DbAdapter): void
             Number(prev.limit_cents),
             now,
             now,
+            userId,
+            prev.category_id,
+            input.year,
+            input.month,
           ],
         );
-        copiedCount++;
       }
-    }
+    });
 
     const items = await getBudgetProgressItems(db, userId, input.year, input.month);
     const response: CopyPreviousBudgetsResponseDto = {
-      copiedCount,
+      copiedCount: toCopy.length,
       items,
     };
     return reply.code(200).send(response);

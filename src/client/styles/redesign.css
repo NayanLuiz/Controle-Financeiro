@@ -145,6 +145,16 @@
    Iconografia & Tipografia Stitch
    ========================================================================== */
 
+/* Material Symbols auto-hospedado (subconjunto dos 35 ícones usados no app,
+   25 KB): sem CDN, funciona offline. Eixos variáveis preservados. */
+@font-face {
+  font-family: "Material Symbols Outlined";
+  font-style: normal;
+  font-weight: 100 700;
+  font-display: block;
+  src: url("/fonts/material-symbols-outlined.woff2") format("woff2");
+}
+
 .material-symbols-outlined {
   font-family: "Material Symbols Outlined", sans-serif;
   font-weight: normal;
@@ -385,27 +395,28 @@ body {
   font-weight: 700;
 }
 
+/* Mobile-first: 1 coluna na base; 2 colunas a partir de 640px. */
 .stitch-balance-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: 1fr;
   gap: 0.75rem;
 }
 
-@media (max-width: 640px) {
+@media (min-width: 640px) {
   .stitch-balance-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 .stitch-metrics-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: 1fr;
   gap: 0.75rem;
 }
 
-@media (max-width: 640px) {
+@media (min-width: 640px) {
   .stitch-metrics-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -459,6 +470,10 @@ body {
   overflow-x: auto;
   padding: 0.25rem 0;
   scrollbar-width: none;
+  /* A linha rola no mobile sem nenhum indicativo visual; o fade na borda
+     direita sinaliza que há mais filtros fora da tela. */
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
 }
 
 .stitch-filter-chips::-webkit-scrollbar {
@@ -469,6 +484,7 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
+  min-height: 44px;
   padding: 0.45rem 0.85rem;
   border-radius: 9999px;
   font-size: 0.8125rem;
@@ -518,14 +534,77 @@ body {
   overflow: hidden;
 }
 
+/* Layout da linha de transação em grade, mobile-first:
+   linha 1: ícone + descrição + valor; linha 2: selos + menu de ações.
+   O valor e o menu NÃO dividem a linha da descrição: a 360px a coluna
+   do valor com o menu media 144px e sobravam só 53px para a descrição.
+   Com o menu na linha 2, a descrição tem ~114px e cabe em 2 linhas
+   ("Supermercado semanal" cabe inteiro). No desktop a grade se comporta
+   igual à linha única anterior, só com mais respiro para a descrição. */
 .stitch-tx-item {
-  display: flex;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  grid-template-areas:
+    "icon desc amount"
+    "icon meta menu";
+  column-gap: 0.75rem;
+  row-gap: 0.2rem;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.85rem;
   padding: 0.85rem 1rem;
   transition: background 0.15s ease;
   position: relative;
+}
+
+.stitch-tx-desc {
+  grid-area: desc;
+  min-width: 0;
+  font-weight: 700;
+  font-size: 0.9rem;
+  line-height: 1.35;
+  color: var(--color-on-surface);
+  display: -webkit-box;
+  /* Até 3 linhas: a 360px a coluna tem ~105px e descrições de até ~42
+     caracteres cabem inteiras; acima disso o texto corta com ellipsis e
+     a descrição completa continua no title do elemento. */
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.stitch-tx-meta {
+  grid-area: meta;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.stitch-tx-amount {
+  grid-area: amount;
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.stitch-tx-amount > .tabular-nums {
+  white-space: nowrap;
+}
+
+.stitch-tx-menu {
+  grid-area: menu;
+  justify-self: end;
+  position: relative;
+}
+
+/* Valor de fluxo (Total Pago / Pendente): nunca quebra entre o sinal e
+   o número; a fonte encolhe no mobile em vez de estourar o card. */
+.stitch-flow-value {
+  white-space: nowrap;
+  font-size: clamp(0.95rem, 4.5vw, 1.15rem);
+  font-weight: 800;
+  margin-top: 0.2rem;
 }
 
 .stitch-tx-item:not(:last-child) {
@@ -537,6 +616,8 @@ body {
 }
 
 .stitch-cat-icon {
+  grid-area: icon;
+  align-self: start;
   width: 44px;
   height: 44px;
   border-radius: 12px;
@@ -560,6 +641,7 @@ body {
 }
 
 .stitch-quick-btn {
+  min-height: 44px;
   padding: 0.35rem 0.75rem;
   border-radius: 9999px;
   background: var(--color-surface-container);
@@ -579,15 +661,16 @@ body {
   transform: scale(0.95);
 }
 
+/* Mobile-first: 2 colunas na base; 4 colunas a partir de 640px. */
 .stitch-cat-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.5rem;
 }
 
-@media (max-width: 480px) {
+@media (min-width: 640px) {
   .stitch-cat-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 
@@ -622,6 +705,7 @@ body {
 .auth-shell {
   background: var(--color-surface-bg);
   min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -763,7 +847,15 @@ body {
   color: var(--color-on-surface);
   border-radius: 12px;
   padding: 0.65rem 0.85rem;
-  font-size: 0.875rem;
+  /* 16px na base: o iOS dá zoom automático em inputs com fonte < 16px. */
+  font-size: 1rem;
+}
+
+@media (min-width: 768px) {
+  .input-control,
+  .select-control {
+    font-size: 0.875rem;
+  }
 }
 
 .input-control:focus,

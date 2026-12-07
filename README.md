@@ -23,6 +23,8 @@ Documentação arquitetural e especificação:
 - Especificação completa: [`docs/specs/personal-finance-mvp.md`](docs/specs/personal-finance-mvp.md)
 - ADR 0001 (Monólito Modular e Stack): [`docs/adr/0001-stack-and-monolith-architecture.md`](docs/adr/0001-stack-and-monolith-architecture.md)
 - ADR 0002 (Centavos Inteiros e Datas Civis): [`docs/adr/0002-integer-cents-and-civil-dates.md`](docs/adr/0002-integer-cents-and-civil-dates.md)
+- ADR 0003 (Adaptador Neon PostgreSQL): [`docs/adr/0003-neon-postgres-serverless-adapter.md`](docs/adr/0003-neon-postgres-serverless-adapter.md)
+- ADR 0004 (Endurecimento para Produção): [`docs/adr/0004-production-hardening.md`](docs/adr/0004-production-hardening.md)
 
 ---
 
@@ -96,3 +98,53 @@ Acesse em `http://localhost:3000`.
 ### Opção B: Render (`render.yaml` incluso)
 1. Conecte seu repositório Git ao **Render** usando **Blueprint (`render.yaml`)**.
 2. O Render provisionará automaticamente o Web Service Docker com disco persistente montado em `/data`, gerará `SESSION_SECRET` e solicitará apenas o valor de `APP_PASSWORD` no painel.
+
+### Opção C: Vercel + Neon (`vercel.json` e ADR 0003 inclusos)
+Na Vercel o sistema usa o adaptador Neon PostgreSQL (`DATABASE_URL`/`POSTGRES_URL` injetadas pelo Neon). **Não verificado de ponta a ponta neste repo** (não havia credenciais Neon): antes de usar em produção na Vercel, valide login, transações e o comportamento do rewrite `/api/(.*)` → `/api` no ambiente real.
+
+---
+
+## Uso em Produção
+
+### Segredos obrigatórios
+Em produção (`NODE_ENV=production`) o servidor **não inicia** sem `APP_PASSWORD` (mínimo 4 caracteres, diferente do placeholder `admin123`) e `SESSION_SECRET` (mínimo 32 caracteres, diferente do placeholder). Isso vale em qualquer plataforma, inclusive Vercel. Gere o segredo com:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+
+### Trocar a senha
+- **Conta principal (admin):** altere `APP_PASSWORD` e reinicie o servidor. Todas as sessões são invalidadas quando `SESSION_SECRET` muda.
+- **Contas cadastradas:** depois de entrar, use o menu do usuário → **Alterar senha**. A troca encerra as outras sessões da conta.
+- O registro público de novas contas (`POST /api/auth/register`) é **desativado por padrão em produção** (`ALLOW_PUBLIC_REGISTRATION=false`). Para ativá-lo, defina `ALLOW_PUBLIC_REGISTRATION=true` explicitamente.
+
+### Backup e restore (SQLite)
+```bash
+npm run backup   # cria data/backups/finance-YYYYMMDD-HHmmss.db (VACUUM INTO, seguro com o servidor no ar)
+```
+Para restaurar: pare o servidor, copie o backup por cima de `DATABASE_PATH` e reinicie. Faça backup antes de qualquer atualização do servidor — o SQLite é o único banco de dados (não há réplica).
+
+### Limites conhecidos
+- **Logout** revoga a sessão em memória; a revogação **não sobrevive a reinícios** do servidor. Depois de um restart, um cookie antigo ainda válido (7 dias) volta a funcionar.
+- **Rate limit** de login (5 falhas / 15 min por IP) é por processo: em plataformas serverless (Vercel) cada instância tem seu próprio contador.
+- **Sessão:** cookie HttpOnly assinado HMAC-SHA256, validade de 7 dias.
+- **Rebuild sem restart:** os arquivos estáticos são servidos do disco a cada requisição (`wildcard: true`), então um novo `npm run build` passa a servir os novos assets sem reiniciar o servidor.
+
+### Status dos deploys
+- **Fly.io e Docker:** configurados (`fly.toml`, `Dockerfile`, `docker-compose.yml`), **não verificados ao vivo** neste trabalho (Docker não estava instalado no ambiente de desenvolvimento).
+- **Render:** configurado (`render.yaml`); o plano gratuito não tem disco persistente — use um plano pago para não perder o SQLite.
+- **Vercel + Neon:** configurado, **não verificado de ponta a ponta** (ver Opção C).
+
+---
+
+## Mobile-first e PWA
+
+A experiência principal é no **celular** (desktop é secundário). O CSS é mobile-first de verdade: base em telas pequenas, breakpoints `min-width` para cima (640/768/960/1100px), barra de navegação inferior com alvos de toque ≥ 44px, modais em formato de bottom sheet no mobile, inputs com `font-size: 16px` (sem zoom acidental no iOS) e teclado numérico para valores.
+
+- **Larguras testadas:** 360px, 390px e 430px (login, dashboard, transações, orçamentos, categorias, modal de nova transação e modo escuro), sem rolagem horizontal nem texto cortado.
+- **PWA:** `manifest.webmanifest` com ícones 192/512 (+ maskable) e `apple-touch-icon`; service worker (`public/sw.js`) com cache de assets e fallback offline para a página inicial; fontes auto-hospedadas (`@fontsource-variable`) e ícones Material Symbols embutidos — nada é carregado de CDN externo.
+- **Ícones:** a lista canônica está em `scripts/material-symbols-icons.txt`. Ao usar um ícone novo no cliente, adicione o nome à lista e regenere o subset com `python3 scripts/subset-material-symbols.py` (há um teste que falha se um ícone usado no código não estiver na lista).
+
+---
+
+## Documentação arquitetural e especificação

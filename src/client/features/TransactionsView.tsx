@@ -421,12 +421,9 @@ export function TransactionsView({
               <span>Total Pago</span>
             </div>
             <div
-              className="tabular-nums"
+              className="tabular-nums stitch-flow-value"
               style={{
-                fontSize: '1.15rem',
-                fontWeight: 800,
                 color: 'var(--color-on-surface)',
-                marginTop: '0.2rem',
               }}
             >
               - {formatCentsToBrl(filterExpenseCents)}
@@ -452,12 +449,9 @@ export function TransactionsView({
               <span>Pendente</span>
             </div>
             <div
-              className="tabular-nums"
+              className="tabular-nums stitch-flow-value"
               style={{
-                fontSize: '1.15rem',
-                fontWeight: 800,
                 color: 'var(--color-tertiary-container)',
-                marginTop: '0.2rem',
               }}
             >
               {formatCentsToBrl(result?.pendingSummary?.pendingExpenseCents ?? 0)}
@@ -520,109 +514,72 @@ export function TransactionsView({
               <div className="stitch-tx-card-list">
                 {group.items.map((tx) => (
                   <div key={tx.id} className="stitch-tx-item">
+                    {/* Ícone de Categoria */}
                     <div
+                      className="stitch-cat-icon"
                       style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '0.75rem',
-                        minWidth: 0,
-                        flex: 1,
+                        background: tx.categoryColor
+                          ? `${tx.categoryColor}20`
+                          : 'var(--color-surface-high)',
+                        color: tx.categoryColor || 'var(--color-primary)',
                       }}
                     >
-                      {/* Ícone de Categoria */}
-                      <div
-                        className="stitch-cat-icon"
-                        style={{
-                          background: tx.categoryColor
-                            ? `${tx.categoryColor}20`
-                            : 'var(--color-surface-high)',
-                          color: tx.categoryColor || 'var(--color-primary)',
-                        }}
-                      >
-                        <span className="material-symbols-outlined" style={{ fontSize: '20px' }}>
-                          {tx.type === 'INCOME' ? 'payments' : 'shopping_bag'}
-                        </span>
-                      </div>
-
-                      <div style={{ minWidth: 0, flex: 1 }}>
-                        <div
-                          style={{
-                            fontWeight: 700,
-                            fontSize: '0.9rem',
-                            color: 'var(--color-on-surface)',
-                            whiteSpace: 'nowrap',
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                          }}
-                        >
-                          {tx.description}
-                        </div>
-                        <div
-                          style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '0.4rem',
-                            marginTop: '0.15rem',
-                            flexWrap: 'wrap',
-                          }}
-                        >
-                          <CategoryBadge
-                            name={tx.categoryName}
-                            color={tx.categoryColor}
-                            isArchived={tx.categoryIsArchived}
-                          />
-                          <span style={{ color: 'var(--color-outline-variant)' }}>•</span>
-                          {/* Badge Duplo Status */}
-                          <span
-                            style={{
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '2px',
-                              padding: '0.1rem 0.45rem',
-                              borderRadius: '4px',
-                              fontSize: '0.68rem',
-                              fontWeight: 700,
-                              background:
-                                tx.status === 'PAID'
-                                  ? 'rgba(0, 108, 74, 0.12)'
-                                  : 'rgba(213, 32, 34, 0.12)',
-                              color:
-                                tx.status === 'PAID'
-                                  ? 'var(--color-secondary)'
-                                  : 'var(--color-tertiary-container)',
-                            }}
-                          >
-                            <span
-                              className="material-symbols-outlined"
-                              style={{
-                                fontSize: '11px',
-                                fontVariationSettings:
-                                  tx.status === 'PAID' ? "'FILL' 1" : undefined,
-                              }}
-                            >
-                              {tx.status === 'PAID' ? 'check_circle' : 'schedule'}
-                            </span>
-                            <span>
-                              {tx.status === 'PAID'
-                                ? tx.type === 'INCOME'
-                                  ? 'Recebido'
-                                  : 'Pago'
-                                : 'Pendente'}
-                            </span>
-                          </span>
-                        </div>
-                      </div>
+                      <span className="material-symbols-outlined" style={{ fontSize: '20px' }}>
+                        {tx.type === 'INCOME' ? 'payments' : 'shopping_bag'}
+                      </span>
                     </div>
 
-                    {/* Valor e Menu Contextual */}
-                    <div
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '0.65rem',
-                        flexShrink: 0,
-                      }}
-                    >
+                    <div className="stitch-tx-desc" title={tx.description}>
+                      {tx.description}
+                    </div>
+                    <div className="stitch-tx-meta">
+                      <CategoryBadge
+                        name={tx.categoryName}
+                        color={tx.categoryColor}
+                        isArchived={tx.categoryIsArchived}
+                      />
+                      <span style={{ color: 'var(--color-outline-variant)' }}>•</span>
+                      {/* Badge Duplo Status */}
+                      <span
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '2px',
+                          padding: '0.1rem 0.45rem',
+                          borderRadius: '4px',
+                          fontSize: '0.68rem',
+                          fontWeight: 700,
+                          background:
+                            tx.status === 'PAID'
+                              ? 'rgba(0, 108, 74, 0.12)'
+                              : 'rgba(213, 32, 34, 0.12)',
+                          color:
+                            tx.status === 'PAID'
+                              ? 'var(--color-secondary)'
+                              : 'var(--color-tertiary-container)',
+                        }}
+                      >
+                        <span
+                          className="material-symbols-outlined"
+                          style={{
+                            fontSize: '11px',
+                            fontVariationSettings: tx.status === 'PAID' ? "'FILL' 1" : undefined,
+                          }}
+                        >
+                          {tx.status === 'PAID' ? 'check_circle' : 'schedule'}
+                        </span>
+                        <span>
+                          {tx.status === 'PAID'
+                            ? tx.type === 'INCOME'
+                              ? 'Recebido'
+                              : 'Pago'
+                            : 'Pendente'}
+                        </span>
+                      </span>
+                    </div>
+
+                    {/* Valor */}
+                    <div className="stitch-tx-amount">
                       <span
                         className="tabular-nums"
                         style={{
@@ -637,144 +594,144 @@ export function TransactionsView({
                         {tx.type === 'INCOME' ? '+ ' : '- '}
                         {formatCentsToBrl(tx.amountCents)}
                       </span>
+                    </div>
 
-                      {/* Botão de Menu Contextual (...) */}
-                      <div style={{ position: 'relative' }}>
-                        <button
-                          type="button"
+                    {/* Botão de Menu Contextual (...) */}
+                    <div className="stitch-tx-menu">
+                      <button
+                        type="button"
+                        style={{
+                          width: '44px',
+                          height: '44px',
+                          borderRadius: '50%',
+                          border: 0,
+                          background: 'transparent',
+                          color: 'var(--color-outline)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          cursor: 'pointer',
+                        }}
+                        onClick={() => setOpenMenuId((prev) => (prev === tx.id ? null : tx.id))}
+                        aria-label={`Ações para ${tx.description}`}
+                      >
+                        <span className="material-symbols-outlined" style={{ fontSize: '20px' }}>
+                          more_vert
+                        </span>
+                      </button>
+
+                      {/* Menu Dropdown Flutuante */}
+                      {openMenuId === tx.id && (
+                        <div
                           style={{
-                            width: '32px',
-                            height: '32px',
-                            borderRadius: '50%',
-                            border: 0,
-                            background: 'transparent',
-                            color: 'var(--color-outline)',
+                            position: 'absolute',
+                            right: 0,
+                            top: '48px',
+                            zIndex: 30,
+                            background: 'var(--color-surface)',
+                            border: '1px solid var(--color-border-card)',
+                            borderRadius: '12px',
+                            boxShadow: 'var(--shadow-lg)',
+                            padding: '0.35rem',
                             display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            cursor: 'pointer',
+                            flexDirection: 'column',
+                            minWidth: '160px',
                           }}
-                          onClick={() => setOpenMenuId((prev) => (prev === tx.id ? null : tx.id))}
-                          aria-label={`Ações para ${tx.description}`}
                         >
-                          <span className="material-symbols-outlined" style={{ fontSize: '20px' }}>
-                            more_vert
-                          </span>
-                        </button>
-
-                        {/* Menu Dropdown Flutuante */}
-                        {openMenuId === tx.id && (
-                          <div
+                          <button
+                            type="button"
                             style={{
-                              position: 'absolute',
-                              right: 0,
-                              top: '36px',
-                              zIndex: 30,
-                              background: 'var(--color-surface)',
-                              border: '1px solid var(--color-border-card)',
-                              borderRadius: '12px',
-                              boxShadow: 'var(--shadow-lg)',
-                              padding: '0.35rem',
                               display: 'flex',
-                              flexDirection: 'column',
-                              minWidth: '160px',
+                              alignItems: 'center',
+                              gap: '0.5rem',
+                              padding: '0.5rem 0.65rem',
+                              border: 0,
+                              background: 'transparent',
+                              borderRadius: '8px',
+                              fontSize: '0.8125rem',
+                              fontWeight: 600,
+                              cursor: 'pointer',
+                              color: 'var(--color-on-surface)',
+                              textAlign: 'left',
+                            }}
+                            onClick={() => void handleToggleStatus(tx)}
+                          >
+                            <span
+                              className="material-symbols-outlined"
+                              style={{ fontSize: '16px', color: 'var(--color-secondary)' }}
+                            >
+                              {tx.status === 'PAID' ? 'schedule' : 'check_circle'}
+                            </span>
+                            <span>
+                              {tx.status === 'PAID' ? 'Marcar Pendente' : 'Marcar como Pago'}
+                            </span>
+                          </button>
+
+                          <button
+                            type="button"
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: '0.5rem',
+                              padding: '0.5rem 0.65rem',
+                              border: 0,
+                              background: 'transparent',
+                              borderRadius: '8px',
+                              fontSize: '0.8125rem',
+                              fontWeight: 600,
+                              cursor: 'pointer',
+                              color: 'var(--color-on-surface)',
+                              textAlign: 'left',
+                            }}
+                            onClick={() => {
+                              setOpenMenuId(null);
+                              onEditTransaction(tx);
                             }}
                           >
-                            <button
-                              type="button"
-                              style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '0.5rem',
-                                padding: '0.5rem 0.65rem',
-                                border: 0,
-                                background: 'transparent',
-                                borderRadius: '8px',
-                                fontSize: '0.8125rem',
-                                fontWeight: 600,
-                                cursor: 'pointer',
-                                color: 'var(--color-on-surface)',
-                                textAlign: 'left',
-                              }}
-                              onClick={() => void handleToggleStatus(tx)}
+                            <span
+                              className="material-symbols-outlined"
+                              style={{ fontSize: '16px', color: 'var(--color-outline)' }}
                             >
-                              <span
-                                className="material-symbols-outlined"
-                                style={{ fontSize: '16px', color: 'var(--color-secondary)' }}
-                              >
-                                {tx.status === 'PAID' ? 'schedule' : 'check_circle'}
-                              </span>
-                              <span>
-                                {tx.status === 'PAID' ? 'Marcar Pendente' : 'Marcar como Pago'}
-                              </span>
-                            </button>
+                              edit
+                            </span>
+                            <span>Editar</span>
+                          </button>
 
-                            <button
-                              type="button"
-                              style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '0.5rem',
-                                padding: '0.5rem 0.65rem',
-                                border: 0,
-                                background: 'transparent',
-                                borderRadius: '8px',
-                                fontSize: '0.8125rem',
-                                fontWeight: 600,
-                                cursor: 'pointer',
-                                color: 'var(--color-on-surface)',
-                                textAlign: 'left',
-                              }}
-                              onClick={() => {
-                                setOpenMenuId(null);
-                                onEditTransaction(tx);
-                              }}
+                          <button
+                            type="button"
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: '0.5rem',
+                              padding: '0.5rem 0.65rem',
+                              border: 0,
+                              background: 'transparent',
+                              borderRadius: '8px',
+                              fontSize: '0.8125rem',
+                              fontWeight: 600,
+                              cursor: 'pointer',
+                              color: 'var(--color-tertiary-container)',
+                              textAlign: 'left',
+                            }}
+                            onClick={() => {
+                              setOpenMenuId(null);
+                              if (tx.isRecurring) {
+                                setDeletingRecurringTx(tx);
+                              } else {
+                                setDeletingSingleTx(tx);
+                              }
+                            }}
+                          >
+                            <span
+                              className="material-symbols-outlined"
+                              style={{ fontSize: '16px' }}
                             >
-                              <span
-                                className="material-symbols-outlined"
-                                style={{ fontSize: '16px', color: 'var(--color-outline)' }}
-                              >
-                                edit
-                              </span>
-                              <span>Editar</span>
-                            </button>
-
-                            <button
-                              type="button"
-                              style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '0.5rem',
-                                padding: '0.5rem 0.65rem',
-                                border: 0,
-                                background: 'transparent',
-                                borderRadius: '8px',
-                                fontSize: '0.8125rem',
-                                fontWeight: 600,
-                                cursor: 'pointer',
-                                color: 'var(--color-tertiary-container)',
-                                textAlign: 'left',
-                              }}
-                              onClick={() => {
-                                setOpenMenuId(null);
-                                if (tx.isRecurring) {
-                                  setDeletingRecurringTx(tx);
-                                } else {
-                                  setDeletingSingleTx(tx);
-                                }
-                              }}
-                            >
-                              <span
-                                className="material-symbols-outlined"
-                                style={{ fontSize: '16px' }}
-                              >
-                                delete
-                              </span>
-                              <span>Excluir</span>
-                            </button>
-                          </div>
-                        )}
-                      </div>
+                              delete
+                            </span>
+                            <span>Excluir</span>
+                          </button>
+                        </div>
+                      )}
                     </div>
                   </div>
                 ))}

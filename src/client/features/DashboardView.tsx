@@ -776,7 +776,7 @@ export function DashboardView({
             <button
               type="button"
               className="btn btn-secondary"
-              style={{ minHeight: '34px', padding: '0.2rem 0.65rem', fontSize: '0.75rem' }}
+              style={{ minHeight: '44px', padding: '0.2rem 0.65rem', fontSize: '0.75rem' }}
               onClick={onNavigateToBudgets}
             >
               Gerenciar metas

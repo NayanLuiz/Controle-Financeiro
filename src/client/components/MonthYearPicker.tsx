@@ -78,7 +78,7 @@ export function MonthYearPicker({ month, year, onChange }: MonthYearPickerProps)
           className="select-control"
           style={{
             width: 'auto',
-            minHeight: '34px',
+            minHeight: '44px',
             border: 'none',
             background: 'transparent',
             fontWeight: 700,
@@ -102,7 +102,7 @@ export function MonthYearPicker({ month, year, onChange }: MonthYearPickerProps)
           className="select-control tabular-nums"
           style={{
             width: 'auto',
-            minHeight: '34px',
+            minHeight: '44px',
             border: 'none',
             background: 'transparent',
             fontWeight: 700,
@@ -133,7 +133,7 @@ export function MonthYearPicker({ month, year, onChange }: MonthYearPickerProps)
         <button
           type="button"
           className="btn btn-secondary"
-          style={{ minHeight: '36px', padding: '0.25rem 0.75rem', borderRadius: '9999px' }}
+          style={{ minHeight: '44px', padding: '0.25rem 0.75rem', borderRadius: '9999px' }}
           onClick={() => onChange({ month: currentMonth, year: currentYear })}
         >
           Mês atual

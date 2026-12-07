@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { MAX_YEAR, MIN_YEAR, isValidCivilDate } from '../domain/civil-date.js';
 import { MAX_AMOUNT_CENTS, MIN_AMOUNT_CENTS } from '../domain/money.js';
+import { isValidRecurrenceEndDate } from '../domain/recurrence.js';
 
 export const entryTypeSchema = z.enum(['INCOME', 'EXPENSE']);
 export type EntryType = z.infer<typeof entryTypeSchema>;
@@ -38,6 +39,15 @@ export const periodQuerySchema = z.object({
   year: yearQuerySchema,
 });
 export type PeriodQuery = z.infer<typeof periodQuerySchema>;
+
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, 'Informe a senha atual.'),
+  newPassword: z
+    .string()
+    .min(4, 'A nova senha deve ter pelo menos 4 caracteres.')
+    .max(120, 'A nova senha deve ter no máximo 120 caracteres.'),
+});
+export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
 
 export const loginRequestSchema = z.object({
   username: z.string().trim().min(1).max(60).optional(),
@@ -122,20 +132,32 @@ export interface CategoryDto {
 export const transactionStatusSchema = z.enum(['PAID', 'PENDING']);
 export type TransactionStatus = z.infer<typeof transactionStatusSchema>;
 
-export const upsertTransactionSchema = z.object({
-  type: entryTypeSchema,
-  amountCents: amountCentsSchema,
-  date: civilDateSchema,
-  description: z
-    .string()
-    .trim()
-    .min(1, 'Informe uma descrição entre 1 e 120 caracteres.')
-    .max(120, 'Informe uma descrição entre 1 e 120 caracteres.'),
-  categoryId: z.string().trim().min(1, 'Selecione uma categoria válida.'),
-  status: transactionStatusSchema.default('PAID').optional(),
-  isRecurring: z.boolean().optional(),
-  recurrenceEndDate: civilDateSchema.optional(),
-});
+export const upsertTransactionSchema = z
+  .object({
+    type: entryTypeSchema,
+    amountCents: amountCentsSchema,
+    date: civilDateSchema,
+    description: z
+      .string()
+      .trim()
+      .min(1, 'Informe uma descrição entre 1 e 120 caracteres.')
+      .max(120, 'Informe uma descrição entre 1 e 120 caracteres.'),
+    categoryId: z.string().trim().min(1, 'Selecione uma categoria válida.'),
+    status: transactionStatusSchema.default('PAID').optional(),
+    isRecurring: z.boolean().optional(),
+    recurrenceEndDate: civilDateSchema.optional(),
+  })
+  .refine(
+    (data) =>
+      !data.isRecurring ||
+      !data.recurrenceEndDate ||
+      isValidRecurrenceEndDate(data.date, data.recurrenceEndDate),
+    {
+      message:
+        'A data final da recorrência deve ser posterior à data do lançamento e no máximo 36 meses depois dela.',
+      path: ['recurrenceEndDate'],
+    },
+  );
 export type UpsertTransactionInput = z.infer<typeof upsertTransactionSchema>;
 
 export const updateTransactionStatusSchema = z.object({

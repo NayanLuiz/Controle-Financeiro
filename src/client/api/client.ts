@@ -2,6 +2,7 @@ import type {
   BudgetProgressDto,
   BudgetsResponseDto,
   CategoryDto,
+  ChangePasswordInput,
   CopyPreviousBudgetsInput,
   CopyPreviousBudgetsResponseDto,
   CreateCategoryInput,
@@ -110,6 +111,10 @@ async function requestJson<T>(
 }
 
 export const apiClient = {
+  getAuthConfig(): Promise<{ registrationEnabled: boolean }> {
+    return requestJson<{ registrationEnabled: boolean }>('/api/auth/config', { method: 'GET' });
+  },
+
   getSession(): Promise<{ authenticated: boolean; user?: UserDto }> {
     return requestJson<{ authenticated: boolean; user?: UserDto }>(
       '/api/auth/session',
@@ -142,6 +147,13 @@ export const apiClient = {
 
   logout(): Promise<void> {
     return requestJson<void>('/api/auth/logout', { method: 'POST' }, false);
+  },
+
+  changePassword(input: ChangePasswordInput): Promise<{ authenticated: boolean; user?: UserDto }> {
+    return requestJson<{ authenticated: boolean; user?: UserDto }>('/api/auth/change-password', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
   },
 
   listCategories(params?: {

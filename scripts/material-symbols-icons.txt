@@ -1,0 +1,47 @@
+# Material Symbols usados no app (um por linha, ordem alfabética).
+# Fonte: extração de todos os `<span class="material-symbols-outlined">`
+# em src/client (texto e ternários). Esta lista é a entrada do
+# scripts/subset-material-symbols.py, que gera
+# public/fonts/material-symbols-outlined.woff2.
+# O teste tests/domain/material-symbols.test.ts falha se o código usar um
+# ícone fora desta lista — atualize a lista e regenere a fonte.
+account_balance_wallet
+alarm
+alternate_email
+arrow_downward
+arrow_forward
+arrow_upward
+auto_graph
+backspace
+badge
+calendar_today
+category
+check
+check_circle
+close
+delete
+download
+edit
+edit_note
+encrypted
+expand_more
+hourglass_top
+insights
+key
+lock_open
+more_vert
+notification_important
+payments
+pending
+person_add
+progress_activity
+schedule
+search
+shopping_bag
+sync
+trending_down
+trending_up
+verified_user
+visibility
+visibility_off
+warning

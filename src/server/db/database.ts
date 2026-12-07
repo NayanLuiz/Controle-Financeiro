@@ -127,7 +127,52 @@ export class NeonDbAdapter implements DbAdapter {
   }
 
   public async transaction<T>(fn: (tx: DbAdapter) => Promise<T>): Promise<T> {
-    return fn(this);
+    // The Neon HTTP driver only supports non-interactive transactions: a
+    // batch of statements submitted together, with no reads in between
+    // (RNF-7). Collect the writes issued inside `fn` and submit them as a
+    // single transaction. Callers must not read inside the callback; reads
+    // before the transaction (e.g. existence checks) stay outside it.
+    const statements: Array<{ sql: string; params: readonly unknown[] }> = [];
+    const collector: DbAdapter = {
+      isPostgres: true,
+      query: async () => {
+        throw new Error(
+          'Reads are not supported inside a Neon transaction. Read before opening the transaction.',
+        );
+      },
+      queryOne: async () => {
+        throw new Error(
+          'Reads are not supported inside a Neon transaction. Read before opening the transaction.',
+        );
+      },
+      run: async (sql: string, params: readonly unknown[] = []) => {
+        statements.push({ sql, params });
+        // Real affected-row counts are only known after the batch runs;
+        // callers inside a transaction must not rely on this value.
+        return { changes: 1 };
+      },
+      exec: async (sql: string) => {
+        for (const statement of sql
+          .split(';')
+          .map((s) => s.trim())
+          .filter((s) => s.length > 0)) {
+          statements.push({ sql: statement, params: [] });
+        }
+      },
+      transaction: async <U>(nestedFn: (tx: DbAdapter) => Promise<U>): Promise<U> =>
+        nestedFn(collector),
+      close: async () => {},
+    };
+
+    const result = await fn(collector);
+    if (statements.length > 0) {
+      await this.client.transaction(
+        statements.map((statement) =>
+          this.client.query(translateSqlToPostgres(statement.sql), statement.params as unknown[]),
+        ),
+      );
+    }
+    return result;
   }
 
   public async close(): Promise<void> {
@@ -376,9 +421,10 @@ export async function seedDefaultCategoriesForAdapter(
   }
 
   const now = new Date().toISOString();
-  for (const category of DEFAULT_CATEGORIES) {
-    await db.run(
-      `INSERT INTO categories (
+  await db.transaction(async (tx) => {
+    for (const category of DEFAULT_CATEGORIES) {
+      await tx.run(
+        `INSERT INTO categories (
         id,
         user_id,
         name,
@@ -389,18 +435,19 @@ export async function seedDefaultCategoriesForAdapter(
         created_at,
         updated_at
       ) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)`,
-      [
-        randomUUID(),
-        userId,
-        category.name,
-        normalizeCategoryName(category.name),
-        category.type,
-        category.color,
-        now,
-        now,
-      ],
-    );
-  }
+        [
+          randomUUID(),
+          userId,
+          category.name,
+          normalizeCategoryName(category.name),
+          category.type,
+          category.color,
+          now,
+          now,
+        ],
+      );
+    }
+  });
 }
 
 export async function initDatabase(db: DbAdapter, userId: string = DEFAULT_USER_ID): Promise<void> {

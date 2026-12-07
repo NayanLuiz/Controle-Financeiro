@@ -1,0 +1,4 @@
+# Normaliza finais de linha para LF em todos os checkouts (Linux, macOS e Windows).
+# O Biome está configurado com lineEnding "lf"; sem isto, checkouts no Windows
+# convertiriam os arquivos para CRLF e o portão `npm run check` falharia.
+* text=auto eol=lf

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CategoryBadge } from '../../src/client/components/CategoryBadge.js';
 import {
   MonthYearPicker,
@@ -279,5 +279,122 @@ describe('UI Components & Multimodal Accessibility (T-7 to T-9, RNF-5, CA-23..CA
 
     expect(screen.getByText('Fluxo Diário do Mês')).toBeDefined();
     expect(screen.getByLabelText(/Gráfico de barras diárias/i)).toBeDefined();
+  });
+
+  it('limits the recurrence end date to 36 months after the start date', async () => {
+    const { TransactionModal } = await import('../../src/client/components/TransactionModal.js');
+    const categories = [
+      {
+        id: 'cat-1',
+        name: 'Moradia',
+        type: 'EXPENSE' as const,
+        color: '#2563EB',
+        isArchived: false,
+        hasLinkedRecords: false,
+      },
+    ];
+
+    render(
+      <TransactionModal
+        isOpen={true}
+        categories={categories}
+        editingTransaction={null}
+        onClose={vi.fn()}
+        onSaved={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByLabelText(/Conta recorrente mensal/i));
+    const endDateInput = screen.getByLabelText(/Recorrente até/i) as HTMLInputElement;
+    const startDateInput = screen.getByLabelText(/Data de Competência/i) as HTMLInputElement;
+    expect(startDateInput.value).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    // O limite do input vem da regra de domínio (início + 36 meses, com
+    // ajuste de dia); a matemática está coberta em tests/domain/recurrence.test.ts.
+    const { getMaxRecurrenceEndDate } = await import('../../src/shared/domain/recurrence.js');
+    expect(endDateInput.getAttribute('max')).toBe(getMaxRecurrenceEndDate(startDateInput.value));
+    expect(endDateInput.getAttribute('min')).toBe(startDateInput.value);
+  });
+});
+
+describe('UI: Login sem falsas promessas e com registro condicional', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function mockAuthConfig(registrationEnabled: boolean) {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({
+        ok: true,
+        status: 200,
+        headers: new Headers({ 'content-type': 'application/json' }),
+        json: async () => ({ registrationEnabled }),
+      })),
+    );
+  }
+
+  it('esconde a aba de cadastro quando o registro está desativado e não oferece login social', async () => {
+    const { LoginView } = await import('../../src/client/features/LoginView.js');
+    mockAuthConfig(false);
+
+    render(<LoginView onAuthenticated={vi.fn()} />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Seus dados ficam com você')).toBeDefined();
+    });
+
+    expect(screen.queryByText('Criar conta')).toBeNull();
+    expect(screen.queryByText(/Google/i)).toBeNull();
+    expect(screen.queryByText(/Apple/i)).toBeNull();
+    expect(screen.queryByText(/AES-256/i)).toBeNull();
+    expect(screen.queryByText(/Banco Central/i)).toBeNull();
+    expect(screen.getByText(/Esqueceu a senha\?/)).toBeDefined();
+  });
+
+  it('mostra a aba de cadastro quando o registro está ativado', async () => {
+    const { LoginView } = await import('../../src/client/features/LoginView.js');
+    mockAuthConfig(true);
+
+    render(<LoginView onAuthenticated={vi.fn()} />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Criar conta')).toBeDefined();
+    });
+  });
+});
+
+describe('UI: ChangePasswordModal', () => {
+  it('mostra orientação de APP_PASSWORD para a conta principal, sem formulário', async () => {
+    const { ChangePasswordModal } = await import(
+      '../../src/client/components/ChangePasswordModal.js'
+    );
+
+    render(<ChangePasswordModal isOpen={true} isEnvManaged={true} onClose={vi.fn()} />);
+
+    expect(screen.getByText('Alterar senha')).toBeDefined();
+    expect(screen.getByText(/APP_PASSWORD/)).toBeDefined();
+    expect(screen.queryByLabelText(/Senha atual/i)).toBeNull();
+  });
+
+  it('mostra o formulário de troca de senha para contas de banco de dados', async () => {
+    const { ChangePasswordModal } = await import(
+      '../../src/client/components/ChangePasswordModal.js'
+    );
+
+    render(<ChangePasswordModal isOpen={true} isEnvManaged={false} onClose={vi.fn()} />);
+
+    expect(screen.getByLabelText(/Senha atual/i)).toBeDefined();
+    expect(screen.getByLabelText(/^Nova senha$/i)).toBeDefined();
+    expect(screen.getByLabelText(/Confirmar nova senha/i)).toBeDefined();
+  });
+
+  it('não renderiza nada quando fechado', async () => {
+    const { ChangePasswordModal } = await import(
+      '../../src/client/components/ChangePasswordModal.js'
+    );
+
+    render(<ChangePasswordModal isOpen={false} isEnvManaged={false} onClose={vi.fn()} />);
+
+    expect(screen.queryByText('Alterar senha')).toBeNull();
   });
 });

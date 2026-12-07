@@ -368,7 +368,7 @@ export function BudgetsView({ month, year, onDataChanged }: BudgetsViewProps) {
                       <button
                         type="button"
                         className="btn btn-secondary"
-                        style={{ minHeight: '36px', padding: '0.25rem 0.6rem' }}
+                        style={{ minHeight: '44px', padding: '0.25rem 0.6rem' }}
                         onClick={() => startEditing(budget.categoryId, budget.limitCents)}
                       >
                         Editar meta
@@ -376,7 +376,7 @@ export function BudgetsView({ month, year, onDataChanged }: BudgetsViewProps) {
                       <button
                         type="button"
                         className="btn btn-danger"
-                        style={{ minHeight: '36px', padding: '0.25rem 0.6rem' }}
+                        style={{ minHeight: '44px', padding: '0.25rem 0.6rem' }}
                         onClick={() => setDeletingBudget(budget)}
                       >
                         Remover meta

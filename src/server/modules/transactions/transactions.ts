@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import {
   type EntryType,
+  type ListTransactionsQuery,
   type PaginatedTransactionsDto,
   type PeriodPendingSummaryDto,
   type TransactionDto,
@@ -73,31 +74,60 @@ function mapTransactionRow(row: TransactionJoinedRow): TransactionDto {
   };
 }
 
+// Single source of truth for the transaction list query (RF-8): the paginated
+// list and the CSV export share filters, joins and ordering, so a fix in one
+// cannot silently diverge from the other.
+const TRANSACTION_LIST_SELECT_SQL = `
+  SELECT
+    t.id,
+    t.type,
+    t.amount_cents,
+    t.date,
+    t.description,
+    t.category_id,
+    c.name AS category_name,
+    c.color AS category_color,
+    c.is_archived AS category_is_archived,
+    t.status,
+    t.is_recurring,
+    t.recurring_group_id,
+    t.created_at
+  FROM transactions t
+  INNER JOIN categories c ON c.id = t.category_id
+`;
+
+function buildTransactionListFilter(
+  userId: string,
+  query: ListTransactionsQuery,
+): { whereClause: string; params: Array<string | number> } {
+  const conditions: string[] = ['t.user_id = ?', 't.year = ?', 't.month = ?'];
+  const params: Array<string | number> = [userId, query.year, query.month];
+
+  if (query.type) {
+    conditions.push('t.type = ?');
+    params.push(query.type);
+  }
+  if (query.status) {
+    conditions.push('t.status = ?');
+    params.push(query.status);
+  }
+  if (query.categoryId) {
+    conditions.push('t.category_id = ?');
+    params.push(query.categoryId);
+  }
+  if (query.search && query.search.length > 0) {
+    conditions.push('LOWER(t.description) LIKE ?');
+    params.push(`%${query.search.toLocaleLowerCase('pt-BR')}%`);
+  }
+
+  return { whereClause: `WHERE ${conditions.join(' AND ')}`, params };
+}
+
 export function registerTransactionsModule(app: FastifyInstance, db: DbAdapter): void {
   app.get('/api/transactions', async (request) => {
     const userId = getRequestUserId(request);
     const query = listTransactionsQuerySchema.parse(request.query);
-    const conditions: string[] = ['t.user_id = ?', 't.year = ?', 't.month = ?'];
-    const params: Array<string | number> = [userId, query.year, query.month];
-
-    if (query.type) {
-      conditions.push('t.type = ?');
-      params.push(query.type);
-    }
-    if (query.status) {
-      conditions.push('t.status = ?');
-      params.push(query.status);
-    }
-    if (query.categoryId) {
-      conditions.push('t.category_id = ?');
-      params.push(query.categoryId);
-    }
-    if (query.search && query.search.length > 0) {
-      conditions.push('LOWER(t.description) LIKE ?');
-      params.push(`%${query.search.toLocaleLowerCase('pt-BR')}%`);
-    }
-
-    const whereClause = `WHERE ${conditions.join(' AND ')}`;
+    const { whereClause, params } = buildTransactionListFilter(userId, query);
     const summaryRow = await db.queryOne<{
       total: number | bigint;
       income_cents: number | bigint;
@@ -115,22 +145,7 @@ export function registerTransactionsModule(app: FastifyInstance, db: DbAdapter):
     const offset = (query.page - 1) * query.pageSize;
 
     const rows = await db.query<TransactionJoinedRow>(
-      `SELECT
-        t.id,
-        t.type,
-        t.amount_cents,
-        t.date,
-        t.description,
-        t.category_id,
-        c.name AS category_name,
-        c.color AS category_color,
-        c.is_archived AS category_is_archived,
-        t.status,
-        t.is_recurring,
-        t.recurring_group_id,
-        t.created_at
-      FROM transactions t
-      INNER JOIN categories c ON c.id = t.category_id
+      `${TRANSACTION_LIST_SELECT_SQL}
       ${whereClause}
       ORDER BY t.date DESC, t.created_at DESC, t.id DESC
       LIMIT ? OFFSET ?`,
@@ -181,44 +196,10 @@ export function registerTransactionsModule(app: FastifyInstance, db: DbAdapter):
   app.get('/api/transactions/export', async (request, reply) => {
     const userId = getRequestUserId(request);
     const query = listTransactionsQuerySchema.parse(request.query);
-    const conditions: string[] = ['t.user_id = ?', 't.year = ?', 't.month = ?'];
-    const params: Array<string | number> = [userId, query.year, query.month];
+    const { whereClause, params } = buildTransactionListFilter(userId, query);
 
-    if (query.type) {
-      conditions.push('t.type = ?');
-      params.push(query.type);
-    }
-    if (query.status) {
-      conditions.push('t.status = ?');
-      params.push(query.status);
-    }
-    if (query.categoryId) {
-      conditions.push('t.category_id = ?');
-      params.push(query.categoryId);
-    }
-    if (query.search && query.search.length > 0) {
-      conditions.push('LOWER(t.description) LIKE ?');
-      params.push(`%${query.search.toLocaleLowerCase('pt-BR')}%`);
-    }
-
-    const whereClause = `WHERE ${conditions.join(' AND ')}`;
     const rows = await db.query<TransactionJoinedRow>(
-      `SELECT
-        t.id,
-        t.type,
-        t.amount_cents,
-        t.date,
-        t.description,
-        t.category_id,
-        c.name AS category_name,
-        c.color AS category_color,
-        c.is_archived AS category_is_archived,
-        t.status,
-        t.is_recurring,
-        t.recurring_group_id,
-        t.created_at
-      FROM transactions t
-      INNER JOIN categories c ON c.id = t.category_id
+      `${TRANSACTION_LIST_SELECT_SQL}
       ${whereClause}
       ORDER BY t.date DESC, t.created_at DESC`,
       params,

@@ -1,7 +1,8 @@
 import { existsSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import fastifyCookie from '@fastify/cookie';
+import fastifyHelmet from '@fastify/helmet';
 import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { ZodError } from 'zod';
@@ -49,12 +50,35 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
 
   const app = Fastify({
     logger: env.NODE_ENV === 'production',
-    trustProxy: true,
+    // The app runs behind exactly one trusted reverse proxy (Fly.io, Render
+    // or Vercel edge). Trusting only that hop keeps request.ip — and the
+    // login rate limiter — honest: with `trustProxy: true` any client could
+    // spoof X-Forwarded-For and rotate identities to bypass the limiter.
+    trustProxy: 1,
+  });
+
+  // Security headers. The SPA is same-origin and self-hosted (no external
+  // fonts, scripts or frames), so a strict CSP works; `unsafe-inline` is
+  // required only for React's inline `style` attributes.
+  app.register(fastifyHelmet, {
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'"],
+        styleSrc: ["'self'", "'unsafe-inline'"],
+        fontSrc: ["'self'"],
+        imgSrc: ["'self'", 'data:'],
+        connectSrc: ["'self'"],
+        objectSrc: ["'none'"],
+        baseUri: ["'self'"],
+        frameAncestors: ["'none'"],
+      },
+    },
   });
 
   app.register(fastifyCookie);
 
-  app.setErrorHandler((error, _request, reply) => {
+  app.setErrorHandler((error, request, reply) => {
     if (error instanceof ZodError) {
       const firstIssue = error.issues[0];
       return reply.code(400).send({
@@ -70,6 +94,10 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
       typeof (error as { statusCode?: unknown }).statusCode === 'number'
         ? (error as { statusCode: number }).statusCode
         : 500;
+
+    if (statusCode >= 500) {
+      request.log.error(error);
+    }
 
     return reply.code(statusCode).send({
       error: {
@@ -93,11 +121,19 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
   registerDashboardModule(app, db);
 
   const clientDistPath = resolve(process.cwd(), 'dist/client');
-  if (env.NODE_ENV !== 'test' && existsSync(clientDistPath)) {
+  // Only serve the built SPA when the build output actually exists. Checking
+  // the directory alone would also match `src/client` layouts in dev and
+  // serve raw TypeScript sources instead of the Vite dev server.
+  if (env.NODE_ENV !== 'test' && existsSync(join(clientDistPath, 'index.html'))) {
+    // `wildcard: true` (padrão) resolve os arquivos a partir do disco a cada
+    // requisição. Com `wildcard: false` o plugin registra uma rota por arquivo
+    // existente no boot — e um rebuild troca os hashes dos assets (Vite),
+    // então o bundle novo cairia no fallback do SPA e o app abriria em branco
+    // até o próximo restart do servidor.
     app.register(fastifyStatic, {
       root: clientDistPath,
       prefix: '/',
-      wildcard: false,
+      wildcard: true,
     });
 
     app.setNotFoundHandler((request, reply) => {

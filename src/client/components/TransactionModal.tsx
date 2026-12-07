@@ -13,6 +13,7 @@ import {
   getTodayCivilDate,
 } from '../../shared/domain/civil-date.js';
 import { formatCentsToBrl, parseDigitsToCents } from '../../shared/domain/money.js';
+import { getMaxRecurrenceEndDate } from '../../shared/domain/recurrence.js';
 import { ApiRequestError, apiClient } from '../api/client.js';
 
 export interface TransactionModalProps {
@@ -258,7 +259,7 @@ export function TransactionModal({
           <button
             type="button"
             className="btn btn-secondary"
-            style={{ minHeight: '36px', padding: '0.35rem 0.75rem', borderRadius: '9999px' }}
+            style={{ minHeight: '44px', padding: '0.35rem 0.75rem', borderRadius: '9999px' }}
             onClick={onClose}
           >
             <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
@@ -294,7 +295,7 @@ export function TransactionModal({
           <button
             type="button"
             className="btn btn-primary"
-            style={{ minHeight: '36px', padding: '0.35rem 0.85rem', borderRadius: '9999px' }}
+            style={{ minHeight: '44px', padding: '0.35rem 0.85rem', borderRadius: '9999px' }}
             disabled={isSaving}
             onClick={() => formRef.current?.requestSubmit()}
           >
@@ -317,7 +318,10 @@ export function TransactionModal({
           noValidate
           style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}
         >
-          <h2 id="tx-modal-title" className="sr-only">
+          <h2
+            id="tx-modal-title"
+            style={{ margin: '0.25rem 0 0', fontSize: '1.5rem', fontWeight: 800 }}
+          >
             {editingTransaction ? 'Editar Transação' : 'Nova Transação'}
           </h2>
 
@@ -831,6 +835,7 @@ export function TransactionModal({
                     type="date"
                     className="input-control tabular-nums"
                     min={date}
+                    max={getMaxRecurrenceEndDate(date) ?? undefined}
                     value={recurrenceEndDate}
                     onChange={(event) => setRecurrenceEndDate(event.target.value)}
                   />

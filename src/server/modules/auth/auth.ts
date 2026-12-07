@@ -9,6 +9,7 @@ import {
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import {
   type UserDto,
+  changePasswordSchema,
   loginRequestSchema,
   registerRequestSchema,
 } from '../../../shared/contracts/index.js';
@@ -142,7 +143,21 @@ export function registerAuthModule(app: FastifyInstance, env: AppEnv, db: DbAdap
   const isSecureCookie = env.NODE_ENV === 'production';
   let revokedBeforeMs = 0;
 
-  app.get('/api/health', async () => {
+  app.get('/api/auth/config', async () => {
+    return { registrationEnabled: env.ALLOW_PUBLIC_REGISTRATION };
+  });
+
+  app.get('/api/health', async (_request, reply) => {
+    // Readiness probe: the database must answer, otherwise orchestrators
+    // (Fly/Render health checks, Docker HEALTHCHECK) must not route traffic.
+    try {
+      await db.queryOne<{ one: number }>('SELECT 1 AS one');
+    } catch {
+      return reply.code(503).send({
+        status: 'error',
+        timestamp: new Date().toISOString(),
+      });
+    }
     return {
       status: 'ok',
       timestamp: new Date().toISOString(),
@@ -150,6 +165,14 @@ export function registerAuthModule(app: FastifyInstance, env: AppEnv, db: DbAdap
   });
 
   app.post('/api/auth/register', async (request, reply) => {
+    if (!env.ALLOW_PUBLIC_REGISTRATION) {
+      return reply.code(403).send({
+        error: {
+          code: 'REGISTRATION_DISABLED',
+          message: 'O cadastro de novas contas está desativado neste servidor.',
+        },
+      });
+    }
     const input = registerRequestSchema.parse(request.body ?? {});
     const usernameNorm = normalizeCategoryName(input.username);
 
@@ -298,6 +321,74 @@ export function registerAuthModule(app: FastifyInstance, env: AppEnv, db: DbAdap
     return reply.code(200).send({ authenticated: false });
   });
 
+  app.post('/api/auth/change-password', async (request, reply) => {
+    const user = requestUserMap.get(request);
+    if (!user) {
+      return reply.code(401).send({
+        error: {
+          code: 'UNAUTHORIZED',
+          message: 'Sessão não autenticada ou expirada.',
+        },
+      });
+    }
+
+    // The primary account is authenticated against APP_PASSWORD, which is
+    // owned by the server environment: it can only change via env var +
+    // restart. Only database-backed accounts can change password here.
+    if (user.id === DEFAULT_USER_ID) {
+      return reply.code(400).send({
+        error: {
+          code: 'PASSWORD_MANAGED_BY_ENV',
+          message:
+            'A senha da conta principal é definida pela variável APP_PASSWORD do servidor. Altere-a no ambiente e reinicie o servidor.',
+        },
+      });
+    }
+
+    const input = changePasswordSchema.parse(request.body ?? {});
+    if (input.currentPassword === input.newPassword) {
+      return reply.code(400).send({
+        error: {
+          code: 'PASSWORD_UNCHANGED',
+          message: 'A nova senha deve ser diferente da senha atual.',
+        },
+      });
+    }
+
+    const stored = await db.queryOne<UserRow>(
+      'SELECT id, name, username, password_hash FROM users WHERE id = ?',
+      [user.id],
+    );
+    if (!stored || !verifyUserPassword(input.currentPassword, stored.password_hash)) {
+      return reply.code(401).send({
+        error: {
+          code: 'INVALID_CREDENTIALS',
+          message: 'Senha atual inválida.',
+        },
+      });
+    }
+
+    await db.run('UPDATE users SET password_hash = ? WHERE id = ?', [
+      hashUserPassword(input.newPassword),
+      user.id,
+    ]);
+
+    // Invalidate every session issued before this change, then issue a fresh
+    // token so the current device stays logged in.
+    revokedBeforeMs = Math.max(Date.now(), revokedBeforeMs + 1);
+    const tokenIssuedAtMs = Math.max(Date.now(), revokedBeforeMs + 1);
+    const token = signSessionToken(user, env.SESSION_SECRET, tokenIssuedAtMs);
+    reply.setCookie(SESSION_COOKIE_NAME, token, {
+      path: '/',
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: isSecureCookie,
+      maxAge: SESSION_TTL_SECONDS,
+    });
+
+    return reply.code(200).send({ authenticated: true, user });
+  });
+
   app.get('/api/auth/session', async (request) => {
     const user = requestUserMap.get(request) ?? {
       id: DEFAULT_USER_ID,
@@ -314,9 +405,9 @@ export function registerAuthModule(app: FastifyInstance, env: AppEnv, db: DbAdap
     }
     if (
       pathname === '/api/health' ||
+      pathname === '/api/auth/config' ||
       pathname === '/api/auth/login' ||
-      pathname === '/api/auth/register' ||
-      pathname === '/api/auth/logout'
+      pathname === '/api/auth/register'
     ) {
       return;
     }

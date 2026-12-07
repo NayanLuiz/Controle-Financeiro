@@ -371,7 +371,7 @@ export function CategoriesView({ categories, onCategoriesChanged }: CategoriesVi
                 <button
                   type="button"
                   className="btn btn-secondary"
-                  style={{ minHeight: '36px', padding: '0.25rem 0.6rem' }}
+                  style={{ minHeight: '44px', padding: '0.25rem 0.6rem' }}
                   onClick={() => handleStartEdit(cat)}
                 >
                   Editar
@@ -379,7 +379,7 @@ export function CategoriesView({ categories, onCategoriesChanged }: CategoriesVi
                 <button
                   type="button"
                   className="btn btn-secondary"
-                  style={{ minHeight: '36px', padding: '0.25rem 0.6rem' }}
+                  style={{ minHeight: '44px', padding: '0.25rem 0.6rem' }}
                   onClick={() => void handleToggleArchive(cat)}
                 >
                   {cat.isArchived ? 'Reativar' : 'Arquivar'}
@@ -387,7 +387,7 @@ export function CategoriesView({ categories, onCategoriesChanged }: CategoriesVi
                 <button
                   type="button"
                   className="btn btn-danger"
-                  style={{ minHeight: '36px', padding: '0.25rem 0.6rem' }}
+                  style={{ minHeight: '44px', padding: '0.25rem 0.6rem' }}
                   onClick={() => {
                     if (cat.hasLinkedRecords) {
                       setConflictCategory(cat);

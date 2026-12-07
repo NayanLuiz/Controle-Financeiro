@@ -51,3 +51,30 @@ export function generateMonthlyRecurringDates(
 
   return occurrences;
 }
+
+/**
+ * Latest allowed recurrence end date for a series starting on `startDate`
+ * (RF-15): exactly MAX_RECURRENCE_MONTHS months ahead, clamped to the last
+ * valid day of the target month (e.g. 2026-01-31 -> 2029-01-31).
+ */
+export function getMaxRecurrenceEndDate(startDate: string): string | null {
+  const startParts = parseCivilDate(startDate);
+  if (!startParts) {
+    return null;
+  }
+  const targetPeriod = stepMonthYear(startParts.month, startParts.year, MAX_RECURRENCE_MONTHS);
+  const targetDay = Math.min(startParts.day, getDaysInMonth(targetPeriod.year, targetPeriod.month));
+  return `${targetPeriod.year}-${String(targetPeriod.month).padStart(2, '0')}-${String(targetDay).padStart(2, '0')}`;
+}
+
+/** A recurrence end date must be strictly after the start date and within 36 months of it. */
+export function isValidRecurrenceEndDate(startDate: string, endDate: string): boolean {
+  if (!parseCivilDate(startDate) || !parseCivilDate(endDate)) {
+    return false;
+  }
+  if (endDate <= startDate) {
+    return false;
+  }
+  const maxEndDate = getMaxRecurrenceEndDate(startDate);
+  return maxEndDate !== null && endDate <= maxEndDate;
+}

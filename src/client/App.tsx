@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { CategoryDto, EntryType, TransactionDto, UserDto } from '../shared/contracts/index.js';
 import { MAX_YEAR, MIN_YEAR } from '../shared/domain/civil-date.js';
 import { apiClient, setUnauthorizedListener } from './api/client.js';
+import { ChangePasswordModal } from './components/ChangePasswordModal.js';
 import { MonthYearPicker } from './components/MonthYearPicker.js';
 import { ToastProvider } from './components/Toast.js';
 import { TransactionModal } from './components/TransactionModal.js';
@@ -55,6 +56,8 @@ export function App() {
   );
   const [categories, setCategories] = useState<CategoryDto[]>([]);
   const [isTxModalOpen, setIsTxModalOpen] = useState<boolean>(false);
+  const [isChangePasswordOpen, setIsChangePasswordOpen] = useState<boolean>(false);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState<boolean>(false);
   const [editingTx, setEditingTx] = useState<TransactionDto | null>(null);
   const [txFilterCategory, setTxFilterCategory] = useState<string>('');
   const [txFilterType, setTxFilterType] = useState<EntryType | ''>('');
@@ -68,6 +71,25 @@ export function App() {
   const bumpRefresh = useCallback(() => {
     setRefreshTrigger((prev) => prev + 1);
   }, []);
+
+  const closeMobileMenu = useCallback(() => {
+    setIsMobileMenuOpen(false);
+  }, []);
+
+  // Fecha o drawer do menu da conta com Escape (só existe abaixo de 768px).
+  useEffect(() => {
+    if (!isMobileMenuOpen) {
+      return;
+    }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeMobileMenu();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isMobileMenuOpen, closeMobileMenu]);
 
   const loadCategories = useCallback(async () => {
     try {
@@ -173,9 +195,20 @@ export function App() {
   };
 
   const handleLogout = async () => {
-    await apiClient.logout();
-    setCategories([]);
-    setAuthStatus('unauthenticated');
+    closeMobileMenu();
+    try {
+      await apiClient.logout();
+    } finally {
+      // Logout now requires a valid session; if it already expired the
+      // request fails with 401, but the local session is over either way.
+      setCategories([]);
+      setAuthStatus('unauthenticated');
+    }
+  };
+
+  const handleOpenChangePassword = () => {
+    closeMobileMenu();
+    setIsChangePasswordOpen(true);
   };
 
   if (authStatus === 'checking') {
@@ -220,7 +253,11 @@ export function App() {
   return (
     <ToastProvider>
       <div className="app-shell">
-        <aside className="app-sidebar" aria-label="Menu principal">
+        <aside
+          id="app-sidebar"
+          className={isMobileMenuOpen ? 'app-sidebar app-sidebar--drawer-open' : 'app-sidebar'}
+          aria-label="Menu principal"
+        >
           <div className="brand-header sidebar-brand">
             <div className="brand-mark" aria-hidden="true">
               <svg
@@ -257,7 +294,10 @@ export function App() {
             type="button"
             className="btn btn-primary"
             style={{ width: '100%', justifyContent: 'flex-start', padding: '0.65rem 0.9rem' }}
-            onClick={handleOpenNewTransaction}
+            onClick={() => {
+              closeMobileMenu();
+              handleOpenNewTransaction();
+            }}
           >
             <span style={{ fontSize: '1.1rem', lineHeight: 1 }}>+</span>
             <span>Nova Transação</span>
@@ -273,7 +313,10 @@ export function App() {
                   type="button"
                   className="app-nav-btn"
                   aria-current={activeView === 'dashboard' ? 'page' : undefined}
-                  onClick={() => setActiveView('dashboard')}
+                  onClick={() => {
+                    closeMobileMenu();
+                    setActiveView('dashboard');
+                  }}
                 >
                   <svg className="icon-svg" viewBox="0 0 24 24" aria-hidden="true">
                     <rect width="7" height="9" x="3" y="3" rx="1" />
@@ -290,6 +333,7 @@ export function App() {
                   className="app-nav-btn"
                   aria-current={activeView === 'transactions' ? 'page' : undefined}
                   onClick={() => {
+                    closeMobileMenu();
                     setTxFilterCategory('');
                     setTxFilterType('');
                     setActiveView('transactions');
@@ -306,7 +350,10 @@ export function App() {
                   type="button"
                   className="app-nav-btn"
                   aria-current={activeView === 'budgets' ? 'page' : undefined}
-                  onClick={() => setActiveView('budgets')}
+                  onClick={() => {
+                    closeMobileMenu();
+                    setActiveView('budgets');
+                  }}
                 >
                   <svg className="icon-svg" viewBox="0 0 24 24" aria-hidden="true">
                     <circle cx="12" cy="12" r="10" />
@@ -321,7 +368,10 @@ export function App() {
                   type="button"
                   className="app-nav-btn"
                   aria-current={activeView === 'categories' ? 'page' : undefined}
-                  onClick={() => setActiveView('categories')}
+                  onClick={() => {
+                    closeMobileMenu();
+                    setActiveView('categories');
+                  }}
                 >
                   <svg className="icon-svg" viewBox="0 0 24 24" aria-hidden="true">
                     <path d="M12 2H2v10l9.29 9.29c.94.94 2.48.94 3.42 0l6.58-6.58c.94-.94.94-2.48 0-3.42L12 2Z" />
@@ -368,8 +418,11 @@ export function App() {
               <button
                 type="button"
                 className="btn btn-secondary"
-                style={{ minHeight: '36px', padding: '0.3rem 0.5rem', fontSize: '0.75rem' }}
-                onClick={() => setIsDarkTheme((prev) => !prev)}
+                style={{ minHeight: '44px', padding: '0.3rem 0.5rem', fontSize: '0.75rem' }}
+                onClick={() => {
+                  closeMobileMenu();
+                  setIsDarkTheme((prev) => !prev);
+                }}
                 aria-label={isDarkTheme ? 'Ativar tema claro' : 'Ativar tema escuro'}
               >
                 {isDarkTheme ? 'Tema claro' : 'Tema escuro'}
@@ -377,19 +430,31 @@ export function App() {
               <button
                 type="button"
                 className="btn btn-secondary"
-                style={{ minHeight: '36px', padding: '0.3rem 0.5rem', fontSize: '0.75rem' }}
+                style={{ minHeight: '44px', padding: '0.3rem 0.5rem', fontSize: '0.75rem' }}
                 onClick={() => void handleLogout()}
               >
                 Sair
               </button>
             </div>
 
+            <button
+              type="button"
+              className="btn btn-secondary"
+              style={{
+                width: '100%',
+                minHeight: '44px',
+                marginTop: '0.4rem',
+                padding: '0.3rem 0.5rem',
+                fontSize: '0.75rem',
+              }}
+              onClick={handleOpenChangePassword}
+            >
+              Alterar senha
+            </button>
+
             <div className="sidebar-shortcuts-hint" aria-hidden="true">
               <span className="shortcut-tag">
                 <kbd>N</kbd> Nova
-              </span>
-              <span className="shortcut-tag">
-                <kbd>/</kbd> Buscar
               </span>
               <span className="shortcut-tag">
                 <kbd>1-4</kbd> Telas
@@ -397,6 +462,15 @@ export function App() {
             </div>
           </div>
         </aside>
+
+        {isMobileMenuOpen && (
+          <button
+            type="button"
+            className="mobile-menu-backdrop"
+            aria-label="Fechar menu da conta"
+            onClick={closeMobileMenu}
+          />
+        )}
 
         <div className="app-main">
           <header className="app-header">
@@ -409,6 +483,20 @@ export function App() {
             </div>
 
             <div className="header-actions">
+              <button
+                type="button"
+                className="mobile-menu-button"
+                aria-label="Abrir menu da conta"
+                aria-expanded={isMobileMenuOpen}
+                aria-controls="app-sidebar"
+                title="Menu da conta"
+                onClick={() => setIsMobileMenuOpen((prev) => !prev)}
+              >
+                <span className="user-avatar" aria-hidden="true">
+                  {getInitials(currentUser.name)}
+                </span>
+              </button>
+
               {activeView !== 'categories' && (
                 <MonthYearPicker month={period.month} year={period.year} onChange={setPeriod} />
               )}
@@ -569,6 +657,12 @@ export function App() {
           onSaved={() => {
             bumpRefresh();
           }}
+        />
+
+        <ChangePasswordModal
+          isOpen={isChangePasswordOpen}
+          isEnvManaged={currentUser.username === 'admin'}
+          onClose={() => setIsChangePasswordOpen(false)}
         />
       </div>
     </ToastProvider>
